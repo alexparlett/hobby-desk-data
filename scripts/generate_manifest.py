@@ -4,12 +4,16 @@ Manifest Generator for Hobby Desk Paint Data
 
 Scans all paint JSON files, computes hashes, and generates manifest.json
 Run with: python scripts/generate_manifest.py
+Check only (exit 1 if manifest.json is out of date, nothing written):
+    python scripts/generate_manifest.py --check
 """
 
+import argparse
 import hashlib
 import json
 import os
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -95,8 +99,8 @@ def find_paint_files() -> list[dict]:
     return files
 
 
-def generate_manifest() -> dict:
-    """Generate the manifest file."""
+def build_manifest() -> dict:
+    """Build the manifest from the paint files on disk, without writing it."""
     print("Scanning for paint files...")
     paint_files = find_paint_files()
     print(f"Found {len(paint_files)} paint files")
@@ -148,17 +152,65 @@ def generate_manifest() -> dict:
         "totalPaints": total_paints,
         "files": manifest_files,
     }
+    return manifest
+
+
+def generate_manifest() -> dict:
+    """Generate and write the manifest file."""
+    manifest = build_manifest()
 
     with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")
 
     print(f"\nManifest generated: {MANIFEST_PATH}")
-    print(f"Total paints: {total_paints}")
-    print(f"Total files: {len(manifest_files)}")
+    print(f"Total paints: {manifest['totalPaints']}")
+    print(f"Total files: {len(manifest['files'])}")
 
     return manifest
 
 
+def check_manifest() -> bool:
+    """Return True if manifest.json matches the paint files on disk.
+
+    commitHash and generatedAt are ignored: they change on every run.
+    """
+    expected = build_manifest()
+    try:
+        with open(MANIFEST_PATH, "r", encoding="utf-8") as f:
+            current = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError) as e:
+        print(f"\nmanifest.json is missing or invalid: {e}")
+        return False
+
+    keys = ("version", "totalPaints", "files")
+    stale = [k for k in keys if current.get(k) != expected[k]]
+    if not stale:
+        print("\nmanifest.json is up to date.")
+        return True
+
+    print(f"\nmanifest.json is out of date ({', '.join(stale)} differ).")
+    current_files = {f["path"]: f for f in current.get("files", [])}
+    expected_files = {f["path"]: f for f in expected["files"]}
+    for path in sorted(current_files.keys() | expected_files.keys()):
+        if path not in current_files:
+            print(f"  missing: {path}")
+        elif path not in expected_files:
+            print(f"  no longer exists: {path}")
+        elif current_files[path] != expected_files[path]:
+            print(f"  stale entry: {path}")
+    print("Run `python scripts/generate_manifest.py` and commit manifest.json.")
+    return False
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Generate manifest.json for the paint data.")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Exit 1 if manifest.json is out of date, without writing it.",
+    )
+    args = parser.parse_args()
+    if args.check:
+        sys.exit(0 if check_manifest() else 1)
     generate_manifest()
