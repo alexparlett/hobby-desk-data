@@ -55,4 +55,7 @@ Contributions are welcome. Please ensure paint data follows the existing JSON sc
 
 ## License
 
-Data is provided for reference purposes. Paint names, brands, and product information are trademarks of their respective owners.
+- **Data** (the paint JSON files and `manifest.json`) is licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](LICENSE-DATA). You may share and adapt it for any purpose, including commercially, as long as you give appropriate credit, for example: *"Paint data from [hobby-desk-data](https://github.com/alexparlett/hobby-desk-data) by Alex Parlett, licensed under CC BY 4.0."*
+- **Code** (scripts, workflows and the website) is licensed under the [MIT License](LICENSE).
+
+Paint names, brands, and product information are trademarks of their respective owners. Their use here is for identification only and does not imply endorsement.
