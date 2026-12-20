@@ -8,7 +8,9 @@ on:
       - '!manifest.json'
 
 jobs:
+  # Same-repo PRs: regenerate manifest.json and push it to the PR branch.
   update-manifest:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -25,17 +27,18 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Generate manifest
-        run: python scripts/generate_manifest.py
-
       - name: Check for changes
         id: changes
         run: |
-          if git diff --quiet manifest.json; then
+          if python scripts/generate_manifest.py --check; then
             echo "changed=false" >> $GITHUB_OUTPUT
           else
             echo "changed=true" >> $GITHUB_OUTPUT
           fi
+
+      - name: Generate manifest
+        if: steps.changes.outputs.changed == 'true'
+        run: python scripts/generate_manifest.py
 
       - name: Commit and push
         if: steps.changes.outputs.changed == 'true'
@@ -45,3 +48,23 @@ jobs:
           git add manifest.json
           git commit -m "Update manifest.json"
           git push
+
+  # Fork PRs: the branch isn't in this repo and GITHUB_TOKEN is read-only,
+  # so only verify the contributor committed an up-to-date manifest.json.
+  check-manifest:
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check manifest is up to date
+        run: python scripts/generate_manifest.py --check
